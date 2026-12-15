@@ -1,0 +1,56 @@
+# Exercises the release pipeline on every push and pull request, with no DBA account: it builds
+# the artifact, then runs the same Actions as release.yml against a stub dba
+# (.github/dba-stub/dba) that answers as HashBin, cronly and subetha would, and
+# scripts/check-wiring.sh checks what they sent.
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: shellcheck scripts/*.sh src/*.sh .github/dba-stub/dba
+      - run: bash src/hello.sh
+      - run: bash scripts/setup.sh --dry-run --repository-id 1 --owner-id 2 --topic @me/releases --job release-check --route
+
+  wiring:
+    runs-on: ubuntu-latest
+    env:
+      DBA_STUB_LOG: ${{ github.workspace }}/.dba-calls
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - id: build
+        run: echo "path=$(bash scripts/build.sh v0.0.0-ci)" >> "$GITHUB_OUTPUT"
+      - run: echo "$GITHUB_WORKSPACE/.github/dba-stub" >> "$GITHUB_PATH"
+      - id: artifact
+        uses: curtcox/dba-actions/hashbin-publish@9135780cde19dcec9653106f50634e584ab01df8
+        with:
+          path: ${{ steps.build.outputs.path }}
+          content-type: application/gzip
+          retention-months: '12'
+          provenance: 'true'
+      - id: job
+        uses: curtcox/dba-actions/cronly-job@9135780cde19dcec9653106f50634e584ab01df8
+        with:
+          job: release-check
+          input: '{"tag":"v0.0.0-ci","url":"${{ steps.artifact.outputs.url }}","cid":"${{ steps.artifact.outputs.cid }}"}'
+      - id: notify
+        uses: curtcox/dba-actions/subetha-notify@9135780cde19dcec9653106f50634e584ab01df8
+        with:
+          topic: '@me/releases'
+          title: ${{ github.repository }} v0.0.0-ci released
+          message: Artifact at ${{ steps.artifact.outputs.url }}
+          click: ${{ steps.artifact.outputs.url }}
+      - run: bash scripts/check-wiring.sh "$DBA_STUB_LOG" "${{ steps.build.outputs.path }}"
+        env:
+          CID: ${{ steps.artifact.outputs.cid }}
+          URL: ${{ steps.artifact.outputs.url }}
+          PROVENANCE: ${{ steps.artifact.outputs.provenance }}
+          RUN_ID: ${{ steps.job.outputs.run-id }}
+          MESSAGE_ID: ${{ steps.notify.outputs.message-id }}
