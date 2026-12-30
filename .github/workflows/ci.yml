@@ -29,19 +29,19 @@ jobs:
         run: echo "path=$(bash scripts/build.sh v0.0.0-ci)" >> "$GITHUB_OUTPUT"
       - run: echo "$GITHUB_WORKSPACE/.github/dba-stub" >> "$GITHUB_PATH"
       - id: artifact
-        uses: curtcox/dba-actions/hashbin-publish@9135780cde19dcec9653106f50634e584ab01df8
+        uses: curtcox/dba-actions/hashbin-publish@727df801e1f9ca9905ce15dbc463204950329b29
         with:
           path: ${{ steps.build.outputs.path }}
           content-type: application/gzip
           retention-months: '12'
           provenance: 'true'
       - id: job
-        uses: curtcox/dba-actions/cronly-job@9135780cde19dcec9653106f50634e584ab01df8
+        uses: curtcox/dba-actions/cronly-job@727df801e1f9ca9905ce15dbc463204950329b29
         with:
           job: release-check
-          input: '{"tag":"v0.0.0-ci","url":"${{ steps.artifact.outputs.url }}","cid":"${{ steps.artifact.outputs.cid }}"}'
+          input: '{"tag":"v0.0.0-ci","url":"${{ steps.artifact.outputs.raw-url }}","cid":"${{ steps.artifact.outputs.cid }}"}'
       - id: notify
-        uses: curtcox/dba-actions/subetha-notify@9135780cde19dcec9653106f50634e584ab01df8
+        uses: curtcox/dba-actions/subetha-notify@727df801e1f9ca9905ce15dbc463204950329b29
         with:
           topic: '@me/releases'
           title: ${{ github.repository }} v0.0.0-ci released
